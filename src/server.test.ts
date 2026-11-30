@@ -331,6 +331,27 @@ describe("createGiltiqServer", () => {
 			expect(parsed.name_match).toBe("match");
 		});
 
+		it("passes reference filter", async () => {
+			const fetchFn = mockFetch({
+				"/v1/qualified-confirmations": {
+					status: 200,
+					ok: true,
+					body: { items: [], next_cursor: null },
+				},
+			});
+			const { callTool } = createGiltiqServer({
+				apiKey: "gq_live_test",
+				fetchFn,
+			});
+
+			await callTool("list_qualified_confirmations", {
+				reference: "RE-2026-0042",
+			});
+
+			const calledUrl = fetchFn.mock.calls[0][0] as string;
+			expect(calledUrl).toContain("reference=RE-2026-0042");
+		});
+
 		it("returns error result on API error", async () => {
 			const fetchFn = mockFetch({
 				"/v1/qualified-confirmations/": {
