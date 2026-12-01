@@ -673,4 +673,46 @@ describe("GiltiqApiClient", () => {
 			expect(result).toHaveProperty("error");
 		});
 	});
+
+	describe("claimAccount", () => {
+		it("POSTs email and lang to /v1/account/claim", async () => {
+			fetchMock.mockResolvedValueOnce({
+				ok: true,
+				status: 200,
+				json: async () => ({
+					claim_url: "https://giltiq.de/claim/#code=x",
+					expires_at: "2026-12-01T21:00:00.000Z",
+					verification_sent: true,
+				}),
+			});
+
+			const result = await client.claimAccount({
+				email: "a@b.de",
+				lang: "en",
+			});
+
+			expect(fetchMock).toHaveBeenCalledWith(
+				`${BASE_URL}/v1/account/claim`,
+				expect.objectContaining({
+					method: "POST",
+					body: JSON.stringify({ email: "a@b.de", lang: "en" }),
+					headers: expect.objectContaining({ "X-Api-Key": "gq_live_test123" }),
+				}),
+			);
+			expect(result).toHaveProperty("claim_url");
+		});
+
+		it("returns the error body on 409", async () => {
+			fetchMock.mockResolvedValueOnce({
+				ok: false,
+				status: 409,
+				json: async () => ({
+					error: { code: "ALREADY_CLAIMED", message: "already verified" },
+				}),
+			});
+
+			const result = await client.claimAccount();
+			expect(result).toHaveProperty("error");
+		});
+	});
 });

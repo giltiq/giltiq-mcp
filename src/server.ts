@@ -39,6 +39,7 @@ export function createGiltiqServer(options: CreateServerOptions = {}) {
 		getConfirmationTool.enable();
 		listConfirmationsTool.enable();
 		usageTool.enable();
+		claimTool.enable();
 		try {
 			mcpServer.sendToolListChanged();
 		} catch {
@@ -241,12 +242,42 @@ export function createGiltiqServer(options: CreateServerOptions = {}) {
 		},
 	);
 
+	// --- Tool: claim_account (auth-only, may be lazy) ---
+	const claimTool = mcpServer.registerTool(
+		"claim_account",
+		{
+			description:
+				"Attach a verified email to this account (accounts created without an email must do this before checkout). Without `email` it returns a short-lived claim_url (1 hour) to hand to a human; with `email` the verification mail is sent now. Returns 409 ALREADY_CLAIMED if the account already has a verified email; limited to 3 starts per hour.",
+			inputSchema: {
+				email: z
+					.string()
+					.email()
+					.optional()
+					.describe("Address to send the verification mail to"),
+				lang: z
+					.enum(["de", "en"])
+					.optional()
+					.describe("Language of the mail and claim page"),
+			},
+		},
+		async ({ email, lang }) => {
+			const result = await client.claimAccount({ email, lang });
+
+			if (isApiError(result)) {
+				return errorResult(result);
+			}
+
+			return successResult(result);
+		},
+	);
+
 	// Disable auth-only tools if not authenticated or lazy
 	if (!authToolsEnabled) {
 		qualifiedTool.disable();
 		getConfirmationTool.disable();
 		listConfirmationsTool.disable();
 		usageTool.disable();
+		claimTool.disable();
 	}
 
 	// --- Direct tool call helper for testing ---
