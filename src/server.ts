@@ -121,6 +121,13 @@ export function createGiltiqServer(options: CreateServerOptions = {}) {
 					.string()
 					.optional()
 					.describe("Company postal code to match"),
+				reference: z
+					.string()
+					.max(128)
+					.optional()
+					.describe(
+						"Your own label for the receipt, e.g. an invoice number (max 128 chars). Stored on the receipt and searchable via list_qualified_confirmations.",
+					),
 			},
 		},
 		async ({
@@ -130,6 +137,7 @@ export function createGiltiqServer(options: CreateServerOptions = {}) {
 			company_street,
 			company_city,
 			company_zip,
+			reference,
 		}) => {
 			const result = await client.qualifiedConfirmation(vat_id, {
 				requesterVatId: requester_vat_id,
@@ -137,6 +145,7 @@ export function createGiltiqServer(options: CreateServerOptions = {}) {
 				companyStreet: company_street,
 				companyCity: company_city,
 				companyZip: company_zip,
+				reference,
 			});
 
 			if (isApiError(result)) {
@@ -181,6 +190,13 @@ export function createGiltiqServer(options: CreateServerOptions = {}) {
 					.string()
 					.optional()
 					.describe("Filter receipts by target VAT ID"),
+				reference: z
+					.string()
+					.max(128)
+					.optional()
+					.describe(
+						"Filter receipts by the exact reference you supplied at issue time (e.g. an invoice number)",
+					),
 				limit: z
 					.number()
 					.optional()
@@ -191,9 +207,10 @@ export function createGiltiqServer(options: CreateServerOptions = {}) {
 					.describe("Pagination cursor from a previous list call"),
 			},
 		},
-		async ({ target_vat_id, limit, cursor }) => {
+		async ({ target_vat_id, reference, limit, cursor }) => {
 			const result = await client.listQualifiedConfirmations({
 				targetVatId: target_vat_id,
+				reference,
 				limit,
 				cursor,
 			});

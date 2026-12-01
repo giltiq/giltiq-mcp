@@ -334,6 +334,22 @@ describe("GiltiqApiClient", () => {
 			expect(calledUrl).toContain("company_street=");
 		});
 
+		it("sends reference so the receipt carries the caller's label", async () => {
+			fetchMock.mockResolvedValueOnce({
+				ok: true,
+				status: 200,
+				json: async () => ({ valid: true, vat_id: "DE811575812" }),
+			});
+
+			await client.qualifiedConfirmation("DE811575812", {
+				requesterVatId: "DE123456789",
+				reference: "RE-2026-0042",
+			});
+
+			const calledUrl = fetchMock.mock.calls[0][0] as string;
+			expect(calledUrl).toContain("reference=RE-2026-0042");
+		});
+
 		it("returns API error on failure", async () => {
 			fetchMock.mockResolvedValueOnce({
 				ok: false,
@@ -473,6 +489,19 @@ describe("GiltiqApiClient", () => {
 			expect(calledUrl).toContain("target_vat_id=DE811575812");
 			expect(calledUrl).toContain("limit=10");
 			expect(calledUrl).toContain("cursor=abc123");
+		});
+
+		it("passes the reference filter", async () => {
+			fetchMock.mockResolvedValueOnce({
+				ok: true,
+				status: 200,
+				json: async () => ({ items: [], next_cursor: null }),
+			});
+
+			await client.listQualifiedConfirmations({ reference: "RE-2026-0042" });
+
+			const calledUrl = fetchMock.mock.calls[0][0] as string;
+			expect(calledUrl).toContain("reference=RE-2026-0042");
 		});
 
 		it("returns error on 401", async () => {

@@ -19,6 +19,8 @@ export interface QualifiedOptions {
 	companyCity?: string;
 	companyZip?: string;
 	companyStreet?: string;
+	/** Your own label stored on the receipt, e.g. an invoice number (max 128 chars). */
+	reference?: string;
 }
 
 type MatchResult = "match" | "mismatch" | "not_queried" | "not_provided";
@@ -138,6 +140,7 @@ export class GiltiqApiClient {
 			if (options?.companyZip) params.set("company_zip", options.companyZip);
 			if (options?.companyStreet)
 				params.set("company_street", options.companyStreet);
+			if (options?.reference) params.set("reference", options.reference);
 
 			const qs = params.toString();
 			const url = `${this.baseUrl}/v1/validate/${encodeURIComponent(vatId)}${qs ? `?${qs}` : ""}`;
@@ -188,6 +191,7 @@ export class GiltiqApiClient {
 
 	async listQualifiedConfirmations(opts?: {
 		targetVatId?: string;
+		reference?: string;
 		limit?: number;
 		cursor?: string;
 	}): Promise<
@@ -196,6 +200,7 @@ export class GiltiqApiClient {
 		try {
 			const params = new URLSearchParams();
 			if (opts?.targetVatId) params.set("target_vat_id", opts.targetVatId);
+			if (opts?.reference) params.set("reference", opts.reference);
 			if (opts?.limit !== undefined) params.set("limit", String(opts.limit));
 			if (opts?.cursor) params.set("cursor", opts.cursor);
 
