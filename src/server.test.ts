@@ -116,6 +116,7 @@ describe("createGiltiqServer", () => {
 			expect(tools.get("get_qualified_confirmation")).toBe(false);
 			expect(tools.get("list_qualified_confirmations")).toBe(false);
 			expect(tools.get("get_usage")).toBe(false);
+			expect(tools.get("claim_account")).toBe(false);
 		});
 
 		it("registers all tools as enabled with API key", () => {
@@ -130,6 +131,7 @@ describe("createGiltiqServer", () => {
 			expect(tools.get("get_qualified_confirmation")).toBe(true);
 			expect(tools.get("list_qualified_confirmations")).toBe(true);
 			expect(tools.get("get_usage")).toBe(true);
+			expect(tools.get("claim_account")).toBe(true);
 		});
 	});
 
@@ -452,6 +454,52 @@ describe("createGiltiqServer", () => {
 			const parsed = JSON.parse(text);
 			expect(parsed.plan).toBe("free");
 			expect(parsed.requests.used).toBe(23);
+		});
+	});
+
+	describe("claim_account tool", () => {
+		it("returns the claim_url", async () => {
+			const fetchFn = mockFetch({
+				"/v1/account/claim": {
+					status: 200,
+					ok: true,
+					body: {
+						claim_url: "https://giltiq.de/claim/#code=x",
+						expires_at: "2026-12-01T21:00:00.000Z",
+						verification_sent: false,
+					},
+				},
+			});
+			const { callTool } = createGiltiqServer({
+				apiKey: "gq_live_test",
+				fetchFn,
+			});
+
+			const result = await callTool("claim_account", {});
+
+			const parsed = JSON.parse((result.content[0] as { text: string }).text);
+			expect(parsed.claim_url).toContain("/claim/");
+			expect(result.isError).toBeUndefined();
+		});
+
+		it("surfaces ALREADY_CLAIMED as an error", async () => {
+			const fetchFn = mockFetch({
+				"/v1/account/claim": {
+					status: 409,
+					ok: false,
+					body: {
+						error: { code: "ALREADY_CLAIMED", message: "already verified" },
+					},
+				},
+			});
+			const { callTool } = createGiltiqServer({
+				apiKey: "gq_live_test",
+				fetchFn,
+			});
+
+			const result = await callTool("claim_account", { email: "a@b.de" });
+
+			expect(result.isError).toBe(true);
 		});
 	});
 

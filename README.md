@@ -76,6 +76,7 @@ Add to `~/.codeium/windsurf/mcp_config.json`:
 | `list_qualified_confirmations` | List qualified confirmation receipts you've issued, newest first. Filter by `target_vat_id` to find past audits of a specific customer. |
 | `check_api_status` | Check real-time availability and latency of VIES and BZSt upstream sources. |
 | `get_usage` | Get current API usage: calls used, monthly limit, tier, and reset date. |
+| `claim_account` | Attach a verified email to an account created without one (needed before checkout). Returns a 1-hour `claim_url` for a human, or with `email` sends the verification mail now. 409 `ALREADY_CLAIMED` if already verified; 3 starts per hour. |
 
 ## Environment Variables
 

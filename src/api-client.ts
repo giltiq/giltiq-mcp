@@ -80,6 +80,17 @@ export interface UsageResult {
 	requests: { used: number; remaining: number; limit: number };
 }
 
+export interface ClaimResult {
+	claim_url: string;
+	expires_at: string;
+	verification_sent: boolean;
+}
+
+export interface ClaimOptions {
+	email?: string;
+	lang?: "de" | "en";
+}
+
 export class GiltiqApiClient {
 	readonly baseUrl: string;
 	private readonly apiKey: string | undefined;
@@ -259,6 +270,38 @@ export class GiltiqApiClient {
 			}
 
 			return data as UsageResult;
+		} catch (err) {
+			return {
+				error: "network_error",
+				message: err instanceof Error ? err.message : String(err),
+			};
+		}
+	}
+
+	/**
+	 * POST /v1/account/claim: start the email claim for an account created
+	 * without one. Returns a short-lived claim_url a human can open, and with
+	 * `email` sends the verification mail now.
+	 */
+	async claimAccount(
+		options: ClaimOptions = {},
+	): Promise<ClaimResult | ApiError> {
+		try {
+			const body: Record<string, string> = {};
+			if (options.email) body.email = options.email;
+			if (options.lang) body.lang = options.lang;
+			const res = await this.fetchFn(`${this.baseUrl}/v1/account/claim`, {
+				method: "POST",
+				headers: { ...this.authHeaders(), "Content-Type": "application/json" },
+				body: JSON.stringify(body),
+			});
+			const data = await res.json();
+
+			if (!res.ok) {
+				return data as ApiError;
+			}
+
+			return data as ClaimResult;
 		} catch (err) {
 			return {
 				error: "network_error",
