@@ -308,6 +308,80 @@ describe("createGiltiqServer", () => {
 		});
 	});
 
+	describe("verify_qualified_confirmation tool", () => {
+		const VERIFIED = {
+			receipt_id: "GQ-QC-20260325-A7K2M9P4R3",
+			receipt_version: 1,
+			issued_at: "2026-03-25T12:00:00.000Z",
+			content_hash: "a".repeat(64),
+			integrity: "verified",
+			matches_supplied_hash: true,
+		};
+
+		it("is enabled without an API key (public endpoint)", () => {
+			const { mcpServer } = createGiltiqServer({ fetchFn: mockFetch({}) });
+			expect(
+				getToolStates(mcpServer).get("verify_qualified_confirmation"),
+			).toBe(true);
+		});
+
+		it("verifies a receipt and forwards content_hash, sending no API key", async () => {
+			const fetchFn = mockFetch({
+				"/verify": { status: 200, ok: true, body: VERIFIED },
+			});
+			const { callTool } = createGiltiqServer({ fetchFn });
+
+			const result = await callTool("verify_qualified_confirmation", {
+				receipt_id: "GQ-QC-20260325-A7K2M9P4R3",
+				content_hash: "a".repeat(64),
+			});
+
+			expect(result.isError).toBeUndefined();
+			const parsed = JSON.parse((result.content[0] as { text: string }).text);
+			expect(parsed.integrity).toBe("verified");
+			const [url, init] = fetchFn.mock.calls[0] as unknown as [
+				string,
+				{ headers: Record<string, string> },
+			];
+			expect(url).toContain(
+				`/v1/qualified-confirmations/GQ-QC-20260325-A7K2M9P4R3/verify?content_hash=${"a".repeat(64)}`,
+			);
+			expect(init.headers["X-API-Key"]).toBeUndefined();
+		});
+
+		it("omits content_hash when not given", async () => {
+			const fetchFn = mockFetch({
+				"/verify": {
+					status: 200,
+					ok: true,
+					body: { ...VERIFIED, integrity: "unhashed" },
+				},
+			});
+			const { callTool } = createGiltiqServer({ fetchFn });
+			await callTool("verify_qualified_confirmation", {
+				receipt_id: "GQ-QC-1",
+			});
+			expect((fetchFn.mock.calls[0] as unknown as [string])[0]).not.toContain(
+				"content_hash",
+			);
+		});
+
+		it("returns an error result when the receipt is not found", async () => {
+			const fetchFn = mockFetch({
+				"/verify": {
+					status: 404,
+					ok: false,
+					body: { error: { code: "NOT_FOUND", message: "Receipt not found" } },
+				},
+			});
+			const { callTool } = createGiltiqServer({ fetchFn });
+			const result = await callTool("verify_qualified_confirmation", {
+				receipt_id: "nope",
+			});
+			expect(result.isError).toBe(true);
+		});
+	});
+
 	describe("get_qualified_confirmation tool", () => {
 		it("retrieves a stored receipt by receipt_id", async () => {
 			const fetchFn = mockFetch({

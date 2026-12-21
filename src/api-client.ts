@@ -41,6 +41,16 @@ export interface StoredReceipt {
 	official_address: string | null;
 }
 
+export interface ReceiptVerification {
+	receipt_id: string;
+	receipt_version: number;
+	issued_at: string;
+	content_hash: string | null;
+	integrity: "verified" | "mismatch" | "unhashed";
+	/** Present only when a content_hash was supplied. */
+	matches_supplied_hash?: boolean;
+}
+
 export interface SlimValidationResult {
 	valid: boolean;
 	vat_id: string;
@@ -167,6 +177,36 @@ export class GiltiqApiClient {
 			}
 
 			return slimValidationResponse(data);
+		} catch (err) {
+			return {
+				error: "network_error",
+				message: err instanceof Error ? err.message : String(err),
+			};
+		}
+	}
+
+	/** Public endpoint (no API key): checks a receipt is unaltered. */
+	async verifyQualifiedConfirmation(
+		receiptId: string,
+		contentHash?: string,
+	): Promise<ReceiptVerification | ApiError> {
+		try {
+			const qs = contentHash
+				? `?content_hash=${encodeURIComponent(contentHash)}`
+				: "";
+			const url = `${this.baseUrl}/v1/qualified-confirmations/${encodeURIComponent(receiptId)}/verify${qs}`;
+
+			const res = await this.fetchFn(url, {
+				headers: { "User-Agent": "giltiq-mcp/0.3.0" },
+			});
+
+			const data = await res.json();
+
+			if (!res.ok) {
+				return data as ApiError;
+			}
+
+			return data as ReceiptVerification;
 		} catch (err) {
 			return {
 				error: "network_error",
