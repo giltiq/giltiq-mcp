@@ -180,6 +180,39 @@ export function createGiltiqServer(options: CreateServerOptions = {}) {
 		},
 	);
 
+	// --- Tool: verify_qualified_confirmation (public endpoint, always enabled) ---
+	mcpServer.registerTool(
+		"verify_qualified_confirmation",
+		{
+			description:
+				"Verify that a qualified confirmation receipt is unaltered. Public check, no API key needed: Giltiq recomputes the SHA-256 content hash and compares it with the hash stored at issue time. Optionally pass the hash printed on the receipt. Returns integrity: verified, mismatch or unhashed (issued before checksums existed). Contains no customer data.",
+			inputSchema: {
+				receipt_id: z
+					.string()
+					.describe("Giltiq receipt id (e.g. GQ-QC-20260410-A7K2M9P4R3)"),
+				content_hash: z
+					.string()
+					.regex(/^[0-9a-fA-F]{64}$/)
+					.optional()
+					.describe(
+						"Hash printed on the receipt (64 hex characters). If given, the result includes matches_supplied_hash.",
+					),
+			},
+		},
+		async ({ receipt_id, content_hash }) => {
+			const result = await client.verifyQualifiedConfirmation(
+				receipt_id,
+				content_hash,
+			);
+
+			if (isApiError(result)) {
+				return errorResult(result);
+			}
+
+			return successResult(result);
+		},
+	);
+
 	// --- Tool: list_qualified_confirmations (auth-only, may be lazy) ---
 	const listConfirmationsTool = mcpServer.registerTool(
 		"list_qualified_confirmations",
